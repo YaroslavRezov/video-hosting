@@ -4,7 +4,7 @@ metadata:
   name: video-hosting-app
   namespace: video-hosting
 spec:
-  replicas: 1
+  replicas: 2
 
   # Avoid running two application versions against
   # the same video storage during an update.
