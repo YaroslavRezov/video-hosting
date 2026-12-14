@@ -35,6 +35,7 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.DELETE, "/api/topics/**").authenticated()
                 .requestMatchers(HttpMethod.POST, "/api/videos/**").authenticated()
                 .requestMatchers(HttpMethod.DELETE, "/api/videos/**").authenticated()
+                .requestMatchers("/actuator/health/**").permitAll()
 
                 .anyRequest().authenticated()
         )
