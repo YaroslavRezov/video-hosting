@@ -39,3 +39,7 @@ out/
 .env
 .env.*
 !.env.example
+
+# Kubernetes secrets and local environment files
+.env.k8s
+*.secret.yaml
