@@ -1,0 +1,130 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: video-hosting-app
+  namespace: video-hosting
+spec:
+  replicas: 1
+
+  # Avoid running two application versions against
+  # the same video storage during an update.
+  strategy:
+    type: Recreate
+
+  selector:
+    matchLabels:
+      app: video-hosting-app
+
+  template:
+    metadata:
+      labels:
+        app: video-hosting-app
+
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        fsGroupChangePolicy: OnRootMismatch
+
+      containers:
+        - name: video-hosting-app
+          image: video-hosting-app:latest
+          imagePullPolicy: IfNotPresent
+
+          ports:
+            - name: http
+              containerPort: 8080
+              protocol: TCP
+
+          env:
+            - name: SPRING_DATASOURCE_URL
+              value: jdbc:postgresql://postgres:5432/video-hosting
+
+            - name: SPRING_DATASOURCE_USERNAME
+              value: postgres
+
+            - name: SPRING_DATASOURCE_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: postgres-secret
+                  key: POSTGRES_PASSWORD
+
+            - name: STORAGE_DIR
+              value: /data/videos
+
+            - name: JWT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: app-secret
+                  key: JWT_SECRET
+
+            - name: JWT_EXPIRATION_MS
+              value: "86400000"
+
+            - name: REGISTRATION_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: app-secret
+                  key: REGISTRATION_SECRET
+
+            - name: JAVA_TOOL_OPTIONS
+              value: "-XX:MaxRAMPercentage=75.0"
+
+          resources:
+            requests:
+              cpu: 200m
+              memory: 256Mi
+            limits:
+              cpu: "1"
+              memory: 768Mi
+
+          startupProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 30
+
+          readinessProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+
+          livenessProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: http
+            periodSeconds: 20
+            timeoutSeconds: 5
+            failureThreshold: 3
+
+          volumeMounts:
+            - name: videos-storage
+              mountPath: /data/videos
+
+      volumes:
+        - name: videos-storage
+          persistentVolumeClaim:
+            claimName: videos-data
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: video-hosting
+  namespace: video-hosting
+spec:
+  type: ClusterIP
+  selector:
+    app: video-hosting-app
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
+      protocol: TCP
